@@ -56,17 +56,32 @@ exports.handler = async (event) => {
       };
     }
 
+    const dbName = process.env.TIDB_DATABASE || 'sandbox_db';
     connection = await mysql.createConnection({
       host: process.env.TIDB_HOST,
       port: Number(process.env.TIDB_PORT || 4000),
       user: process.env.TIDB_USER,
       password: process.env.TIDB_PASSWORD,
-      database: process.env.TIDB_DATABASE || 'sandbox_db',
+      database: dbName,
       ssl: { rejectUnauthorized: true },
       multipleStatements: true
     });
 
     const statements = splitSqlStatements(sql);
+    const isIntrospectionOnly =
+      statements.length === 1 && /^(SHOW\s+TABLES|DESCRIBE\s+)/i.test(statements[0]);
+
+    // Как в OneCompiler: перед запуском скрипта очищаем старые таблицы песочницы
+    if (!isIntrospectionOnly) {
+      await connection.query('SET FOREIGN_KEY_CHECKS = 0;');
+      const [tables] = await connection.query('SHOW TABLES;');
+      for (const row of tables) {
+        const tableName = Object.values(row)[0];
+        await connection.query(`DROP TABLE IF EXISTS \`${tableName}\`;`);
+      }
+      await connection.query('SET FOREIGN_KEY_CHECKS = 1;');
+    }
+
     const startTime = Date.now();
     const allResults = [];
 
