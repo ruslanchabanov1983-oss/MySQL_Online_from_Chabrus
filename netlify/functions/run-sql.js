@@ -1,4 +1,5 @@
 const mysql = require('mysql2/promise');
+const crypto = require('crypto');
 
 function splitSqlStatements(rawSql) {
   let delimiter = ';';
@@ -38,7 +39,87 @@ exports.handler = async (event) => {
 
   let connection;
   try {
-    const { sql } = JSON.parse(event.body || '{}');
+    const body = JSON.parse(event.body || '{}');
+    const { action = 'run', sql = '', snippetId = '', title = 'queries.sql', userEmail = '' } = body;
+
+    connection = await mysql.createConnection({
+      host: process.env.TIDB_HOST,
+      port: Number(process.env.TIDB_PORT || 4000),
+      user: process.env.TIDB_USER,
+      password: process.env.TIDB_PASSWORD,
+      database: process.env.TIDB_DATABASE || 'sandbox_db',
+      ssl: { rejectUnauthorized: true },
+      multipleStatements: true
+    });
+
+    // Системная таблица для постоянных ссылок (не удаляется при сбросе песочницы)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS _saved_snippets (
+        id VARCHAR(16) PRIMARY KEY,
+        user_email VARCHAR(190),
+        title VARCHAR(100),
+        code MEDIUMTEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // 1. Сохранение ссылки (кнопка Save)
+    if (action === 'save') {
+      const id = snippetId || crypto.randomBytes(4).toString('hex');
+      await connection.query(
+        `INSERT INTO _saved_snippets (id, user_email, title, code)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE code = VALUES(code), title = VALUES(title), user_email = COALESCE(NULLIF(VALUES(user_email), ''), user_email)`,
+        [id, userEmail || null, title, sql]
+      );
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, id })
+      };
+    }
+
+    // 2. Загрузка кода по ссылке (?id=...)
+    if (action === 'load') {
+      const [rows] = await connection.query(
+        'SELECT id, title, code, user_email, created_at FROM _saved_snippets WHERE id = ?',
+        [snippetId]
+      );
+      if (!rows.length) {
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ok: false, error: 'Ссылка не найдена.' })
+        };
+      }
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, snippet: rows[0] })
+      };
+    }
+
+    // 3. Список сохранённых кодов текущего Google-аккаунта
+    if (action === 'list') {
+      if (!userEmail) {
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ok: true, items: [] })
+        };
+      }
+      const [rows] = await connection.query(
+        'SELECT id, title, created_at FROM _saved_snippets WHERE user_email = ? ORDER BY created_at DESC LIMIT 50',
+        [userEmail]
+      );
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: true, items: rows })
+      };
+    }
+
+    // 4. Выполнение SQL-запроса (кнопка Run)
     if (!sql || !sql.trim()) {
       return {
         statusCode: 200,
@@ -47,41 +128,27 @@ exports.handler = async (event) => {
       };
     }
 
-    const forbidden = /\b(DROP\s+DATABASE|CREATE\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+)\b/i;
+    const forbidden = /\b(DROP\s+DATABASE|CREATE\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+|_saved_snippets)\b/i;
     if (forbidden.test(sql)) {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ok: false, error: 'Запрещена системная команда (USE / DROP DATABASE / GRANT).' })
+        body: JSON.stringify({ ok: false, error: 'Запрещена системная команда.' })
       };
     }
 
-    const dbName = process.env.TIDB_DATABASE || 'sandbox_db';
-    connection = await mysql.createConnection({
-      host: process.env.TIDB_HOST,
-      port: Number(process.env.TIDB_PORT || 4000),
-      user: process.env.TIDB_USER,
-      password: process.env.TIDB_PASSWORD,
-      database: dbName,
-      ssl: { rejectUnauthorized: true },
-      multipleStatements: true
-    });
-
-    const statements = splitSqlStatements(sql);
-    const isIntrospectionOnly =
-      statements.length === 1 && /^(SHOW\s+TABLES|DESCRIBE\s+)/i.test(statements[0]);
-
-    // Как в OneCompiler: перед запуском скрипта очищаем старые таблицы песочницы
-    if (!isIntrospectionOnly) {
-      await connection.query('SET FOREIGN_KEY_CHECKS = 0;');
-      const [tables] = await connection.query('SHOW TABLES;');
-      for (const row of tables) {
-        const tableName = Object.values(row)[0];
+    // Очистка пользовательских таблиц перед запуском (как в OneCompiler)
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0;');
+    const [tables] = await connection.query('SHOW TABLES;');
+    for (const row of tables) {
+      const tableName = Object.values(row)[0];
+      if (tableName !== '_saved_snippets') {
         await connection.query(`DROP TABLE IF EXISTS \`${tableName}\`;`);
       }
-      await connection.query('SET FOREIGN_KEY_CHECKS = 1;');
     }
+    await connection.query('SET FOREIGN_KEY_CHECKS = 1;');
 
+    const statements = splitSqlStatements(sql);
     const startTime = Date.now();
     const allResults = [];
 
