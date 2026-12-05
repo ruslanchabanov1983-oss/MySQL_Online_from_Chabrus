@@ -1,5 +1,36 @@
 const mysql = require('mysql2/promise');
 
+function splitSqlStatements(rawSql) {
+  let delimiter = ';';
+  const lines = rawSql.split(/\r?\n/);
+  const statements = [];
+  let buffer = '';
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const delimMatch = trimmed.match(/^DELIMITER\s+(\S+)$/i);
+    if (delimMatch) {
+      if (buffer.trim()) {
+        statements.push(buffer.trim());
+        buffer = '';
+      }
+      delimiter = delimMatch[1];
+      continue;
+    }
+
+    buffer += line + '\n';
+    while (true) {
+      const idx = buffer.indexOf(delimiter);
+      if (idx === -1) break;
+      const stmt = buffer.slice(0, idx).trim();
+      if (stmt) statements.push(stmt);
+      buffer = buffer.slice(idx + delimiter.length);
+    }
+  }
+  if (buffer.trim()) statements.push(buffer.trim());
+  return statements;
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method Not Allowed' };
@@ -8,20 +39,20 @@ exports.handler = async (event) => {
   let connection;
   try {
     const { sql } = JSON.parse(event.body || '{}');
-
     if (!sql || !sql.trim()) {
       return {
-        statusCode: 400,
-        body: JSON.stringify({ error: 'SQL-запрос пустой.' })
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: false, error: 'SQL-запрос пустой.' })
       };
     }
 
-    // Защита от удаления всей базы или смены системных прав
     const forbidden = /\b(DROP\s+DATABASE|CREATE\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+)\b/i;
     if (forbidden.test(sql)) {
       return {
-        statusCode: 403,
-        body: JSON.stringify({ error: 'Запрещенная системная команда (USE / DROP DATABASE / GRANT).' })
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ok: false, error: 'Запрещена системная команда (USE / DROP DATABASE / GRANT).' })
       };
     }
 
@@ -35,13 +66,20 @@ exports.handler = async (event) => {
       multipleStatements: true
     });
 
+    const statements = splitSqlStatements(sql);
     const startTime = Date.now();
-    const [results] = await connection.query(sql);
-    const executionTime = Date.now() - startTime;
+    const allResults = [];
 
-    const normalized = Array.isArray(results) && results.length > 0 && (Array.isArray(results[0]) || results[0]?.affectedRows !== undefined)
-      ? results
-      : [results];
+    for (const stmt of statements) {
+      const [res] = await connection.query(stmt);
+      if (Array.isArray(res) && res.length > 0 && (Array.isArray(res[0]) || res[0]?.affectedRows !== undefined)) {
+        allResults.push(...res);
+      } else {
+        allResults.push(res);
+      }
+    }
+
+    const executionTime = Date.now() - startTime;
 
     return {
       statusCode: 200,
@@ -49,7 +87,7 @@ exports.handler = async (event) => {
       body: JSON.stringify({
         ok: true,
         executionTime,
-        results: normalized
+        results: allResults
       })
     };
   } catch (err) {
