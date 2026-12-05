@@ -3,27 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MySQL Online Compiler — Chabanov Ruslan</title>
+  <title>MySQL Online Compiler — OneCompiler Style</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <style>
     :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #238636;
-      --accent-hover: #2ea043;
-      --blue: #58a6ff;
-      --err: #f85149;
+      --bg: #ffffff;
+      --bg-sub: #f5f6f8;
+      --border: #e1e4e8;
+      --text: #24292e;
+      --muted: #6a737d;
+      --gutter-bg: #f8f9fa;
+      --gutter-text: #8b949e;
+      --blue: #2f55d4;
+      --run: #e11d48;
+      --run-hover: #be123c;
+      --btn-bg: #ffffff;
+    }
+    body.dark {
+      --bg: #1e1e1e;
+      --bg-sub: #252526;
+      --border: #333333;
+      --text: #d4d4d4;
+      --muted: #9da5b4;
+      --gutter-bg: #1e1e1e;
+      --gutter-text: #6e7681;
+      --btn-bg: #2d2d2d;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       height: 100vh;
@@ -31,347 +44,626 @@
       flex-direction: column;
       overflow: hidden;
     }
-    header {
-      height: 50px;
-      background: var(--panel);
+
+    /* Верхняя панель OneCompiler */
+    .topbar {
+      height: 52px;
+      background: var(--bg);
       border-bottom: 1px solid var(--border);
-      padding: 0 16px;
+      padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
-    .badge {
-      background: rgba(88, 166, 255, 0.15);
-      color: var(--blue);
-      padding: 2px 8px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .author { font-size: 12px; color: var(--muted); }
-    .workspace {
-      display: grid;
-      grid-template-columns: 240px 1fr 1fr;
-      flex: 1;
-      overflow: hidden;
-    }
-    @media (max-width: 900px) {
-      body { height: auto; overflow: auto; }
-      .workspace { grid-template-columns: 1fr; overflow: visible; }
-    }
-    .sidebar {
-      background: var(--panel);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .pane-header {
-      height: 42px;
-      padding: 0 12px;
-      border-bottom: 1px solid var(--border);
+    .brand {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 8px;
+      font-size: 19px;
+      font-weight: 700;
+      color: #4f46e5;
+      text-decoration: none;
+    }
+    .brand-icon {
+      background: #4f46e5;
+      color: #fff;
+      font-size: 12px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-family: monospace;
+    }
+    .center-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lang-pill {
+      background: var(--blue);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
-      color: var(--muted);
-      background: #12161d;
-      flex-shrink: 0;
-    }
-    .schema-list {
-      padding: 10px;
-      overflow-y: auto;
-      flex: 1;
-      font-size: 13px;
-    }
-    .table-item {
-      padding: 6px 8px;
-      border-radius: 6px;
-      cursor: pointer;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      color: var(--text);
+      gap: 6px;
+      user-select: none;
     }
-    .table-item:hover { background: #21262d; }
-    .table-cols {
-      padding-left: 16px;
-      margin: 4px 0 8px;
-      border-left: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .editor-pane {
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid var(--border);
-      overflow: hidden;
-    }
-    .CodeMirror {
-      flex: 1;
-      height: auto;
-      font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-      font-size: 14px;
-      line-height: 1.55;
-      background: #0d1117;
-    }
-    .output-pane {
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      background: var(--bg);
-    }
-    .output-scroll {
-      flex: 1;
-      padding: 14px;
-      overflow: auto;
-    }
-    .btn {
-      background: var(--accent);
+    .run-btn {
+      background: var(--run);
       color: #fff;
       border: none;
-      padding: 6px 14px;
+      padding: 7px 18px;
       border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+    .run-btn:hover { background: var(--run-hover); }
+    .run-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .btn:hover { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-ghost {
-      background: transparent;
+    .icon-btn:hover { background: var(--bg-sub); }
+    .avatar-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ea580c;
+      color: #fff;
+      border: none;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Основная рабочая область */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    .left-rail {
+      width: 42px;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 10px;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .rail-btn {
+      background: none;
+      border: none;
       color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 4px 9px;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 6px;
       border-radius: 6px;
+    }
+    .rail-btn:hover { color: var(--text); background: var(--bg-sub); }
+
+    .editor-col {
+      width: 58%;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .tab-bar {
+      height: 38px;
+      background: var(--bg-sub);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .file-tab {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      height: 32px;
+      margin-top: 6px;
+      padding: 0 12px;
+      border-radius: 6px 6px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .db-icon { color: #e11d48; font-weight: bold; }
+    .CodeMirror {
+      flex: 1;
+      height: auto;
+      font-family: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .CodeMirror-gutters {
+      background: var(--gutter-bg);
+      border-right: 1px solid var(--border);
+    }
+    .CodeMirror-linenumber { color: var(--gutter-text); }
+    /* Подсветка ключевых слов SQL в светлой теме как в OneCompiler */
+    body:not(.dark) .cm-s-default .cm-keyword { color: #0000ff; font-weight: 500; }
+    body:not(.dark) .cm-s-default .cm-number { color: #098658; }
+    body:not(.dark) .cm-s-default .cm-string { color: #a31515; }
+    body:not(.dark) .cm-s-default .cm-comment { color: #008000; }
+
+    .output-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .io-header {
+      height: 38px;
+      background: var(--bg-sub);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .io-tab {
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .exec-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
       font-size: 12px;
+    }
+    .check-circle {
+      color: #16a34a;
+      font-weight: bold;
+    }
+    .output-body {
+      flex: 1;
+      padding: 14px;
+      overflow: auto;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    pre.ascii-out {
+      margin: 0 0 14px 0;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13px;
+      white-space: pre;
+      color: var(--text);
+    }
+    .err-out {
+      color: #dc2626;
+      white-space: pre-wrap;
+      font-family: 'Consolas', monospace;
+    }
+
+    /* Нижняя строка состояния */
+    .statusbar {
+      height: 26px;
+      background: var(--bg-sub);
+      border-top: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .status-ready {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+    }
+    .dot-green {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #16a34a;
+      display: inline-block;
+    }
+
+    /* Модальное окно сохранённых кодов */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 440px;
+      max-width: 92vw;
+      padding: 16px;
+    }
+    .saved-item {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       cursor: pointer;
     }
-    .btn-ghost:hover { color: var(--text); border-color: #8b949e; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 16px;
+    .saved-item:hover { background: var(--bg-sub); }
+    .toast {
+      position: fixed;
+      bottom: 36px;
+      right: 16px;
+      background: #111827;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 6px;
       font-size: 13px;
+      display: none;
+      z-index: 200;
     }
-    th, td {
-      border: 1px solid var(--border);
-      padding: 7px 10px;
-      text-align: left;
-      white-space: nowrap;
-    }
-    th { background: var(--panel); color: var(--blue); font-weight: 600; }
-    tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-    .msg-ok {
-      padding: 8px 12px;
-      background: rgba(35, 134, 54, 0.15);
-      border-left: 3px solid #3fb950;
-      border-radius: 4px;
-      margin-bottom: 12px;
-      font-size: 13px;
-    }
-    .msg-err {
-      padding: 12px;
-      background: rgba(248, 81, 73, 0.12);
-      border-left: 3px solid var(--err);
-      border-radius: 4px;
-      color: #ffa198;
-      font-family: monospace;
-      font-size: 13px;
-      white-space: pre-wrap;
-    }
-    .status-bar { font-size: 12px; color: var(--muted); }
-    .status-bar.ok { color: #3fb950; }
-    .status-bar.err { color: var(--err); }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span>MySQL Online</span>
-      <span class="badge">MySQL 8.0 / TiDB</span>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-icon">&lt;/&gt;</span>
+      <span>OneCompiler</span>
+    </a>
+
+    <div class="center-controls">
+      <div class="lang-pill">MySQL ▾</div>
+      <button id="runBtn" class="run-btn" onclick="runSQL()">Run ▶</button>
     </div>
-    <div class="author">ATT guruhi — Chabanov Ruslan Alievich (ADU)</div>
+
+    <div class="right-controls">
+      <button class="icon-btn" onclick="toggleTheme()" title="Сменить тему">☀</button>
+      <button class="icon-btn" onclick="saveSnippet()">💾 Save</button>
+      <button class="icon-btn" onclick="shareLink()">🔗 Share</button>
+      <button id="authBtn" class="avatar-btn" onclick="handleAuthClick()" title="Войти через Google / Мои коды">G</button>
+    </div>
   </header>
 
-  <div class="workspace">
-    <!-- Левая панель: структура базы данных -->
-    <aside class="sidebar">
-      <div class="pane-header">
-        <span>Таблицы (sandbox_db)</span>
-        <button class="btn-ghost" onclick="refreshSchema()" title="Обновить список таблиц">↻</button>
-      </div>
-      <div id="schemaList" class="schema-list">Загрузка таблиц...</div>
-    </aside>
+  <div class="main">
+    <div class="left-rail">
+      <button class="rail-btn" onclick="openMyCodes()" title="Мои сохранённые ссылки">📁</button>
+      <button class="rail-btn" onclick="newFile()" title="Новый файл">📄</button>
+    </div>
 
-    <!-- Центральная панель: редактор кода -->
-    <section class="editor-pane">
-      <div class="pane-header">
-        <span>queries.sql</span>
-        <div style="display:flex; gap:8px;">
-          <button class="btn-ghost" onclick="clearCode()">Очистить</button>
-          <button id="runBtn" class="btn" onclick="runSQL()">▶ Run (Ctrl+Enter)</button>
+    <div class="editor-col">
+      <div class="tab-bar">
+        <div class="file-tab">
+          <span class="db-icon">⛁</span>
+          <span id="tabTitle">queries.sql</span>
         </div>
       </div>
-      <textarea id="codeEditor"></textarea>
-    </section>
+      <textarea id="editor"></textarea>
+    </div>
 
-    <!-- Правая панель: вывод результата -->
-    <section class="output-pane">
-      <div class="pane-header">
-        <span>Output</span>
-        <span id="statusText" class="status-bar">Готов</span>
+    <div class="output-col">
+      <div class="io-header">
+        <div class="io-tab">▸ I/O</div>
+        <div id="execMeta" class="exec-meta" style="display:none;">
+          <span id="execMs">0 ms</span>
+          <span class="check-circle">✔</span>
+        </div>
       </div>
-      <div id="outputArea" class="output-scroll">
-        <div style="color: var(--muted); font-size: 13px;">Напишите любой SQL-запрос слева и нажмите <b>Run</b>.</div>
+      <div class="output-body">
+        <div class="section-label">OUTPUT</div>
+        <div id="outputContent">Нажмите <b>Run ▶</b> для выполнения запроса...</div>
       </div>
-    </section>
+    </div>
   </div>
 
-  <script>
-    const defaultSQL = `-- Пишите любые SQL-запросы (CREATE, INSERT, SELECT, UPDATE, TRIGGER, FUNCTION)\nSELECT VERSION() AS mysql_version, DATABASE() AS active_db, NOW() AS server_time;`;
-    const savedSQL = localStorage.getItem('chabrus_mysql_code');
+  <footer class="statusbar">
+    <div class="status-ready">
+      <span class="dot-green"></span>
+      <span id="statusLabel">Ready</span>
+    </div>
+    <div style="cursor:pointer;" onclick="toggleTheme()">
+      <span id="themeLabel">Light</span> ⇄
+    </div>
+  </footer>
 
-    const editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+  <!-- Модальное окно списка сохранённых кодов -->
+  <div id="codesModal" class="modal-backdrop" onclick="if(event.target===this) closeMyCodes()">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <b id="modalTitle">Мои сохранённые ссылки</b>
+        <button class="icon-btn" onclick="closeMyCodes()">✕</button>
+      </div>
+      <div id="codesList">Загрузка...</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const sampleSQL = `CREATE TABLE transportlar (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nomi VARCHAR(50),
+  turi VARCHAR(30),
+  narxi INT,
+  soni INT
+);
+
+INSERT INTO transportlar (nomi, turi, narxi, soni) VALUES
+('Next Skuter', 'Skuter', 25000, 15),
+('Nord Samokat', 'Samokat', 15000, 20),
+('Nika Velosiped', 'Velosiped', 45000, 35);
+
+SELECT * FROM transportlar;`;
+
+    let currentUser = null;
+    let currentSnippetId = new URLSearchParams(window.location.search).get('id') || '';
+
+    const editor = CodeMirror.fromTextArea(document.getElementById('editor'), {
       mode: 'text/x-mysql',
-      theme: 'dracula',
+      theme: 'default',
       lineNumbers: true,
-      indentWithTabs: false,
       tabSize: 2,
       autofocus: true,
       extraKeys: {
         'Ctrl-Enter': () => runSQL(),
-        'Cmd-Enter': () => runSQL()
+        'Cmd-Enter': () => runSQL(),
+        'Ctrl-S': (cm) => { saveSnippet(); return false; }
       }
     });
-    editor.setValue(savedSQL !== null ? savedSQL : defaultSQL);
-    editor.on('change', () => {
-      localStorage.setItem('chabrus_mysql_code', editor.getValue());
-    });
 
-    function clearCode() {
-      editor.setValue('');
-      editor.focus();
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2800);
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    function toggleTheme() {
+      const isDark = document.body.classList.toggle('dark');
+      editor.setOption('theme', isDark ? 'dracula' : 'default');
+      document.getElementById('themeLabel').textContent = isDark ? 'Dark' : 'Light';
+      localStorage.setItem('oc_theme', isDark ? 'dark' : 'light');
+    }
+    if (localStorage.getItem('oc_theme') === 'dark') toggleTheme();
+
+    // Форматирование таблицы в точности как ASCII-вывод OneCompiler (+---+---+)
+    function formatAsciiTable(rows) {
+      if (!rows || rows.length === 0) return '(0 rows returned)\n';
+      const cols = Object.keys(rows[0]);
+      const widths = cols.map(c => {
+        const maxVal = Math.max(...rows.map(r => String(r[c] === null ? 'NULL' : r[c]).length));
+        return Math.max(c.length, maxVal);
+      });
+
+      const line = '+' + widths.map(w => '-'.repeat(w + 2)).join('+') + '+';
+      const header = '|' + cols.map((c, i) => ' ' + c.padEnd(widths[i]) + ' ').join('|') + '|';
+      const body = rows.map(r =>
+        '|' + cols.map((c, i) => {
+          const val = r[c] === null ? 'NULL' : String(r[c]);
+          const isNum = typeof r[c] === 'number';
+          return ' ' + (isNum ? val.padStart(widths[i]) : val.padEnd(widths[i])) + ' ';
+        }).join('|') + '|'
+      ).join('\n');
+
+      return `${line}\n${header}\n${line}\n${body}\n${line}`;
     }
 
-    async function callAPI(sql) {
+    async function api(payload) {
       const res = await fetch('/.netlify/functions/run-sql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sql })
+        body: JSON.stringify(payload)
       });
       return res.json();
     }
 
     async function runSQL() {
-      const sql = editor.getValue();
       const btn = document.getElementById('runBtn');
-      const status = document.getElementById('statusText');
-      const out = document.getElementById('outputArea');
+      const out = document.getElementById('outputContent');
+      const meta = document.getElementById('execMeta');
+      const status = document.getElementById('statusLabel');
 
       btn.disabled = true;
-      status.className = 'status-bar';
-      status.textContent = 'Выполнение...';
+      status.textContent = 'Running...';
+      meta.style.display = 'none';
       out.innerHTML = '';
 
       try {
-        const data = await callAPI(sql);
+        const data = await api({ action: 'run', sql: editor.getValue() });
         if (!data.ok) {
-          status.className = 'status-bar err';
-          status.textContent = 'Ошибка';
-          out.innerHTML = `<div class="msg-err">${escapeHtml(data.error)}</div>`;
+          status.textContent = 'Error';
+          out.innerHTML = `<div class="err-out">${data.error}</div>`;
           return;
         }
 
-        status.className = 'status-bar ok';
-        status.textContent = `Выполнено за ${data.executionTime} мс`;
+        status.textContent = 'Ready';
+        document.getElementById('execMs').textContent = `${data.executionTime} ms`;
+        meta.style.display = 'flex';
 
-        if (!data.results || data.results.length === 0) {
-          out.innerHTML = `<div class="msg-ok">Запрос выполнен успешно.</div>`;
-        } else {
-          data.results.forEach(item => {
-            if (Array.isArray(item)) {
-              if (item.length === 0) {
-                out.innerHTML += `<div class="msg-ok">Запрос выполнен. Пустой результат (0 строк).</div>`;
-                return;
-              }
-              const cols = Object.keys(item[0]);
-              let html = '<table><thead><tr>' + cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
-              item.forEach(row => {
-                html += '<tr>' + cols.map(c => `<td>${row[c] === null ? '<i style="color:#8b949e">NULL</i>' : escapeHtml(row[c])}</td>`).join('') + '</tr>';
-              });
-              html += '</tbody></table>';
-              out.innerHTML += html;
-            } else if (item && typeof item === 'object') {
-              out.innerHTML += `<div class="msg-ok">OK — затронуто строк: <b>${item.affectedRows ?? 0}</b></div>`;
-            }
-          });
+        let rendered = false;
+        (data.results || []).forEach(item => {
+          if (Array.isArray(item)) {
+            const pre = document.createElement('pre');
+            pre.className = 'ascii-out';
+            pre.textContent = formatAsciiTable(item);
+            out.appendChild(pre);
+            rendered = true;
+          }
+        });
+        if (!rendered) {
+          out.innerHTML = '<div style="color:#16a34a;">Query executed successfully.</div>';
         }
-        refreshSchema();
       } catch (e) {
-        status.className = 'status-bar err';
-        status.textContent = 'Ошибка сети';
-        out.innerHTML = `<div class="msg-err">${escapeHtml(e.message)}</div>`;
+        status.textContent = 'Error';
+        out.innerHTML = `<div class="err-out">${e.message}</div>`;
       } finally {
         btn.disabled = false;
       }
     }
 
-    async function refreshSchema() {
-      const box = document.getElementById('schemaList');
-      try {
-        const data = await callAPI('SHOW TABLES;');
-        if (!data.ok || !Array.isArray(data.results[0]) || data.results[0].length === 0) {
-          box.innerHTML = '<div style="color:var(--muted)">Пока нет таблиц.<br>Создайте через CREATE TABLE.</div>';
-          return;
-        }
-        const rows = data.results[0];
-        const key = Object.keys(rows[0])[0];
-        box.innerHTML = '';
-        rows.forEach(r => {
-          const tbl = r[key];
-          const div = document.createElement('div');
-          div.innerHTML = `
-            <div class="table-item" onclick="inspectTable('${escapeHtml(tbl)}', this)">
-              <span>▦ ${escapeHtml(tbl)}</span>
-              <span style="font-size:11px; color:var(--muted)">DESCRIBE</span>
-            </div>
-            <div class="table-cols" style="display:none"></div>
-          `;
-          box.appendChild(div);
-        });
-      } catch {
-        box.innerHTML = '<div style="color:var(--muted)">Не удалось загрузить схему</div>';
+    // Сохранение кода и генерация постоянной ссылки
+    async function saveSnippet() {
+      const data = await api({
+        action: 'save',
+        snippetId: currentSnippetId,
+        sql: editor.getValue(),
+        userEmail: currentUser ? currentUser.email : ''
+      });
+      if (data.ok) {
+        currentSnippetId = data.id;
+        const newUrl = `${window.location.origin}/?id=${data.id}`;
+        window.history.replaceState({}, '', newUrl);
+        navigator.clipboard?.writeText(newUrl);
+        showToast(currentUser
+          ? `Сохранено в аккаунт (${currentUser.email}) и скопировано!`
+          : 'Ссылка создана и скопирована! Войдите в Google, чтобы привязать к аккаунту.');
       }
     }
 
-    async function inspectTable(tbl, el) {
-      const colsBox = el.nextElementSibling;
-      if (colsBox.style.display === 'block') {
-        colsBox.style.display = 'none';
+    function shareLink() {
+      if (!currentSnippetId) {
+        saveSnippet();
+      } else {
+        const url = `${window.location.origin}/?id=${currentSnippetId}`;
+        navigator.clipboard?.writeText(url);
+        showToast('Ссылка скопирована: ' + url);
+      }
+    }
+
+    function newFile() {
+      currentSnippetId = '';
+      window.history.replaceState({}, '', '/');
+      editor.setValue('');
+      editor.focus();
+    }
+
+    // Авторизация Google через Netlify Identity
+    function updateAuthUI(user) {
+      currentUser = user;
+      const btn = document.getElementById('authBtn');
+      if (user && user.email) {
+        btn.textContent = user.email[0].toUpperCase();
+        btn.title = `${user.email} (нажмите, чтобы открыть сохранённые ссылки)`;
+      } else {
+        btn.textContent = 'G';
+        btn.title = 'Войти через Google';
+      }
+    }
+
+    function handleAuthClick() {
+      if (!window.netlifyIdentity) return;
+      if (currentUser) {
+        openMyCodes();
+      } else {
+        window.netlifyIdentity.open('login');
+      }
+    }
+
+    async function openMyCodes() {
+      if (!currentUser) {
+        window.netlifyIdentity?.open('login');
         return;
       }
-      colsBox.style.display = 'block';
-      colsBox.textContent = 'Загрузка колонок...';
-      const data = await callAPI(`DESCRIBE \`${tbl}\`;`);
-      if (data.ok && Array.isArray(data.results[0])) {
-        colsBox.innerHTML = data.results[0]
-          .map(c => `<div><b>${escapeHtml(c.Field)}</b> <span style="opacity:0.75">${escapeHtml(c.Type)}</span></div>`)
-          .join('');
+      document.getElementById('codesModal').style.display = 'flex';
+      document.getElementById('modalTitle').textContent = `Ссылки аккаунта: ${currentUser.email}`;
+      const list = document.getElementById('codesList');
+      list.innerHTML = 'Загрузка...';
+
+      const data = await api({ action: 'list', userEmail: currentUser.email });
+      if (!data.items || !data.items.length) {
+        list.innerHTML = '<div style="color:var(--muted); margin-bottom:10px;">У вас пока нет сохранённых ссылок. Нажмите <b>Save</b>.</div>' +
+          `<button class="icon-btn" onclick="window.netlifyIdentity.logout()">Выйти из аккаунта</button>`;
+        return;
       }
+      list.innerHTML = data.items.map(it => `
+        <div class="saved-item" onclick="window.location.href='/?id=${it.id}'">
+          <span><b>${it.id}</b> — ${it.title || 'queries.sql'}</span>
+          <span style="font-size:12px; color:var(--muted)">Открыть →</span>
+        </div>
+      `).join('') + `<button class="icon-btn" style="margin-top:8px;" onclick="window.netlifyIdentity.logout()">Выйти из аккаунта</button>`;
     }
 
-    refreshSchema();
+    function closeMyCodes() {
+      document.getElementById('codesModal').style.display = 'none';
+    }
+
+    if (window.netlifyIdentity) {
+      window.netlifyIdentity.on('init', user => updateAuthUI(user));
+      window.netlifyIdentity.on('login', user => {
+        updateAuthUI(user);
+        window.netlifyIdentity.close();
+        showToast('Вход выполнен: ' + user.email);
+      });
+      window.netlifyIdentity.on('logout', () => {
+        updateAuthUI(null);
+        closeMyCodes();
+      });
+    }
+
+    // Инициализация: если открыта ссылка ?id=..., загружаем её из базы
+    (async () => {
+      if (currentSnippetId) {
+        const data = await api({ action: 'load', snippetId: currentSnippetId });
+        if (data.ok && data.snippet) {
+          editor.setValue(data.snippet.code || '');
+          runSQL();
+          return;
+        }
+      }
+      editor.setValue(sampleSQL);
+    })();
   </script>
 </body>
 </html>
