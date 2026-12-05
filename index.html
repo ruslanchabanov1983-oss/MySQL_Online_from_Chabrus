@@ -306,6 +306,12 @@
       display: none;
       z-index: 200;
     }
+    @media (max-width: 768px) {
+  .main { flex-direction: column; }
+  .left-rail { display: none; }
+  .editor-col { width: 100%; height: 52%; border-right: none; border-bottom: 1px solid var(--border); }
+  .output-col { width: 100%; height: 48%; }
+}
   </style>
 </head>
 <body>
