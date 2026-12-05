@@ -3,265 +3,375 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MySQL Online Compiler — ADU ATT</title>
+  <title>MySQL Online Compiler — Chabanov Ruslan</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --success: #22c55e;
-      --error: #ef4444;
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #238636;
+      --accent-hover: #2ea043;
+      --blue: #58a6ff;
+      --err: #f85149;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      height: 100vh;
       display: flex;
       flex-direction: column;
-      min-height: 100vh;
+      overflow: hidden;
     }
     header {
+      height: 50px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+    .badge {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--blue);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .author { font-size: 12px; color: var(--muted); }
+    .workspace {
+      display: grid;
+      grid-template-columns: 240px 1fr 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+    @media (max-width: 900px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pane-header {
+      height: 42px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #12161d;
+      flex-shrink: 0;
+    }
+    .schema-list {
+      padding: 10px;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 13px;
+    }
+    .table-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    header h1 { margin: 0; font-size: 18px; }
-    header span { font-size: 13px; color: var(--muted); }
-    main {
-      max-width: 1100px;
-      width: 100%;
-      margin: 20px auto;
-      padding: 0 16px;
-      display: grid;
-      gap: 16px;
-    }
-    .toolbar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      padding: 9px 16px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 14px;
-    }
-    button:hover { background: var(--accent-hover); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.secondary {
-      background: var(--panel);
-      border: 1px solid var(--border);
       color: var(--text);
-      font-weight: 500;
     }
-    button.secondary:hover { background: #283548; }
-    textarea {
-      width: 100%;
-      min-height: 230px;
-      background: #0b1120;
-      color: #e2e8f0;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      font-family: 'Consolas', 'Courier New', monospace;
-      font-size: 15px;
-      line-height: 1.5;
-      resize: vertical;
-      outline: none;
-    }
-    textarea:focus { border-color: var(--accent); }
-    .output-box {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      overflow-x: auto;
-    }
-    .status {
-      font-size: 13px;
-      margin-bottom: 12px;
+    .table-item:hover { background: #21262d; }
+    .table-cols {
+      padding-left: 16px;
+      margin: 4px 0 8px;
+      border-left: 1px solid var(--border);
+      font-size: 12px;
       color: var(--muted);
     }
-    .status.ok { color: var(--success); }
-    .status.err { color: var(--error); }
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .CodeMirror {
+      flex: 1;
+      height: auto;
+      font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.55;
+      background: #0d1117;
+    }
+    .output-pane {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .output-scroll {
+      flex: 1;
+      padding: 14px;
+      overflow: auto;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: #8b949e; }
     table {
       width: 100%;
       border-collapse: collapse;
       margin-bottom: 16px;
-      font-size: 14px;
+      font-size: 13px;
     }
     th, td {
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 7px 10px;
       text-align: left;
+      white-space: nowrap;
     }
-    th { background: #0f172a; color: #93c5fd; }
+    th { background: var(--panel); color: var(--blue); font-weight: 600; }
     tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-    .info-msg {
-      padding: 10px 12px;
-      background: rgba(34, 197, 94, 0.1);
-      border-left: 3px solid var(--success);
+    .msg-ok {
+      padding: 8px 12px;
+      background: rgba(35, 134, 54, 0.15);
+      border-left: 3px solid #3fb950;
       border-radius: 4px;
       margin-bottom: 12px;
-      font-size: 14px;
+      font-size: 13px;
     }
-    .err-msg {
+    .msg-err {
       padding: 12px;
-      background: rgba(239, 68, 68, 0.12);
-      border-left: 3px solid var(--error);
+      background: rgba(248, 81, 73, 0.12);
+      border-left: 3px solid var(--err);
       border-radius: 4px;
-      color: #fca5a5;
+      color: #ffa198;
       font-family: monospace;
+      font-size: 13px;
       white-space: pre-wrap;
     }
+    .status-bar { font-size: 12px; color: var(--muted); }
+    .status-bar.ok { color: #3fb950; }
+    .status-bar.err { color: var(--err); }
   </style>
 </head>
 <body>
   <header>
-    <h1>MySQL Online Compiler (TiDB Engine)</h1>
-    <span>ATT guruhi talabasi — Chabanov Ruslan Alievich (ADU)</span>
+    <div class="brand">
+      <span>MySQL Online</span>
+      <span class="badge">MySQL 8.0 / TiDB</span>
+    </div>
+    <div class="author">ATT guruhi — Chabanov Ruslan Alievich (ADU)</div>
   </header>
 
-  <main>
-    <div class="toolbar">
-      <button id="runBtn" onclick="runSQL()">▶ Запустить (Ctrl + Enter)</button>
-      <button class="secondary" onclick="loadTemplate('demo')">Шаблон: Таблица + SELECT</button>
-      <button class="secondary" onclick="loadTemplate('case')">Шаблон: CASE / Условия</button>
-      <button class="secondary" onclick="loadTemplate('tables')">Показать таблицы</button>
-      <button class="secondary" onclick="clearEditor()">Очистить</button>
-    </div>
+  <div class="workspace">
+    <!-- Левая панель: структура базы данных -->
+    <aside class="sidebar">
+      <div class="pane-header">
+        <span>Таблицы (sandbox_db)</span>
+        <button class="btn-ghost" onclick="refreshSchema()" title="Обновить список таблиц">↻</button>
+      </div>
+      <div id="schemaList" class="schema-list">Загрузка таблиц...</div>
+    </aside>
 
-    <textarea id="sqlInput" spellcheck="false" placeholder="Введите MySQL запрос...">SELECT VERSION() AS mysql_version, NOW() AS server_time;</textarea>
+    <!-- Центральная панель: редактор кода -->
+    <section class="editor-pane">
+      <div class="pane-header">
+        <span>queries.sql</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" onclick="clearCode()">Очистить</button>
+          <button id="runBtn" class="btn" onclick="runSQL()">▶ Run (Ctrl+Enter)</button>
+        </div>
+      </div>
+      <textarea id="codeEditor"></textarea>
+    </section>
 
-    <div class="output-box">
-      <div id="status" class="status">Готов к работе. Нажмите «Запустить».</div>
-      <div id="output"></div>
-    </div>
-  </main>
+    <!-- Правая панель: вывод результата -->
+    <section class="output-pane">
+      <div class="pane-header">
+        <span>Output</span>
+        <span id="statusText" class="status-bar">Готов</span>
+      </div>
+      <div id="outputArea" class="output-scroll">
+        <div style="color: var(--muted); font-size: 13px;">Напишите любой SQL-запрос слева и нажмите <b>Run</b>.</div>
+      </div>
+    </section>
+  </div>
 
   <script>
-    const templates = {
-      demo: `DROP TABLE IF EXISTS talabalar;
-CREATE TABLE talabalar (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  ism VARCHAR(100),
-  guruh VARCHAR(20),
-  ball INT
-);
+    const defaultSQL = `-- Пишите любые SQL-запросы (CREATE, INSERT, SELECT, UPDATE, TRIGGER, FUNCTION)\nSELECT VERSION() AS mysql_version, DATABASE() AS active_db, NOW() AS server_time;`;
+    const savedSQL = localStorage.getItem('chabrus_mysql_code');
 
-INSERT INTO talabalar (ism, guruh, ball) VALUES
-('Ruslan', 'ATT', 95),
-('Azizbek', 'ATT', 82),
-('Madina', 'ATT', 74);
+    const editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+      mode: 'text/x-mysql',
+      theme: 'dracula',
+      lineNumbers: true,
+      indentWithTabs: false,
+      tabSize: 2,
+      autofocus: true,
+      extraKeys: {
+        'Ctrl-Enter': () => runSQL(),
+        'Cmd-Enter': () => runSQL()
+      }
+    });
+    editor.setValue(savedSQL !== null ? savedSQL : defaultSQL);
+    editor.on('change', () => {
+      localStorage.setItem('chabrus_mysql_code', editor.getValue());
+    });
 
-SELECT * FROM talabalar ORDER BY ball DESC;`,
-      case: `SELECT 
-  ism,
-  ball,
-  CASE 
-    WHEN ball >= 86 THEN '5 (A''lo)'
-    WHEN ball >= 71 THEN '4 (Yaxshi)'
-    WHEN ball >= 56 THEN '3 (Qoniqarli)'
-    ELSE '2 (Qoniqarsiz)'
-  END AS baho
-FROM talabalar;`,
-      tables: `SHOW TABLES;`
-    };
-
-    function loadTemplate(key) {
-      document.getElementById('sqlInput').value = templates[key];
+    function clearCode() {
+      editor.setValue('');
+      editor.focus();
     }
 
-    function clearEditor() {
-      document.getElementById('sqlInput').value = '';
-      document.getElementById('output').innerHTML = '';
-      document.getElementById('status').textContent = 'Очищено.';
-      document.getElementById('status').className = 'status';
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function callAPI(sql) {
+      const res = await fetch('/.netlify/functions/run-sql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql })
+      });
+      return res.json();
     }
 
     async function runSQL() {
-      const sql = document.getElementById('sqlInput').value;
+      const sql = editor.getValue();
       const btn = document.getElementById('runBtn');
-      const status = document.getElementById('status');
-      const output = document.getElementById('output');
+      const status = document.getElementById('statusText');
+      const out = document.getElementById('outputArea');
 
       btn.disabled = true;
-      status.className = 'status';
-      status.textContent = 'Выполнение запроса в TiDB Cloud...';
-      output.innerHTML = '';
+      status.className = 'status-bar';
+      status.textContent = 'Выполнение...';
+      out.innerHTML = '';
 
       try {
-        const res = await fetch('/.netlify/functions/run-sql', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sql })
-        });
-        const data = await res.json();
-
+        const data = await callAPI(sql);
         if (!data.ok) {
-          status.className = 'status err';
-          status.textContent = 'Ошибка выполнения SQL';
-          output.innerHTML = `<div class="err-msg">${escapeHtml(data.error)}</div>`;
+          status.className = 'status-bar err';
+          status.textContent = 'Ошибка';
+          out.innerHTML = `<div class="msg-err">${escapeHtml(data.error)}</div>`;
           return;
         }
 
-        status.className = 'status ok';
-        status.textContent = `Успешно выполнено за ${data.executionTime} мс`;
+        status.className = 'status-bar ok';
+        status.textContent = `Выполнено за ${data.executionTime} мс`;
 
-        data.results.forEach((item) => {
-          if (Array.isArray(item)) {
-            if (item.length === 0) {
-              output.innerHTML += `<div class="info-msg">Запрос выполнен. Возвращено 0 строк.</div>`;
-              return;
+        if (!data.results || data.results.length === 0) {
+          out.innerHTML = `<div class="msg-ok">Запрос выполнен успешно.</div>`;
+        } else {
+          data.results.forEach(item => {
+            if (Array.isArray(item)) {
+              if (item.length === 0) {
+                out.innerHTML += `<div class="msg-ok">Запрос выполнен. Пустой результат (0 строк).</div>`;
+                return;
+              }
+              const cols = Object.keys(item[0]);
+              let html = '<table><thead><tr>' + cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+              item.forEach(row => {
+                html += '<tr>' + cols.map(c => `<td>${row[c] === null ? '<i style="color:#8b949e">NULL</i>' : escapeHtml(row[c])}</td>`).join('') + '</tr>';
+              });
+              html += '</tbody></table>';
+              out.innerHTML += html;
+            } else if (item && typeof item === 'object') {
+              out.innerHTML += `<div class="msg-ok">OK — затронуто строк: <b>${item.affectedRows ?? 0}</b></div>`;
             }
-            const cols = Object.keys(item[0]);
-            let html = '<table><thead><tr>' + cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
-            item.forEach(row => {
-              html += '<tr>' + cols.map(c => `<td>${row[c] === null ? '<i>NULL</i>' : escapeHtml(String(row[c]))}</td>`).join('') + '</tr>';
-            });
-            html += '</tbody></table>';
-            output.innerHTML += html;
-          } else if (item && typeof item === 'object') {
-            output.innerHTML += `<div class="info-msg">Запрос выполнен. Затронуто строк: <b>${item.affectedRows ?? 0}</b></div>`;
-          }
-        });
+          });
+        }
+        refreshSchema();
       } catch (e) {
-        status.className = 'status err';
-        status.textContent = 'Ошибка сети или сервера';
-        output.innerHTML = `<div class="err-msg">${escapeHtml(e.message)}</div>`;
+        status.className = 'status-bar err';
+        status.textContent = 'Ошибка сети';
+        out.innerHTML = `<div class="msg-err">${escapeHtml(e.message)}</div>`;
       } finally {
         btn.disabled = false;
       }
     }
 
-    function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    async function refreshSchema() {
+      const box = document.getElementById('schemaList');
+      try {
+        const data = await callAPI('SHOW TABLES;');
+        if (!data.ok || !Array.isArray(data.results[0]) || data.results[0].length === 0) {
+          box.innerHTML = '<div style="color:var(--muted)">Пока нет таблиц.<br>Создайте через CREATE TABLE.</div>';
+          return;
+        }
+        const rows = data.results[0];
+        const key = Object.keys(rows[0])[0];
+        box.innerHTML = '';
+        rows.forEach(r => {
+          const tbl = r[key];
+          const div = document.createElement('div');
+          div.innerHTML = `
+            <div class="table-item" onclick="inspectTable('${escapeHtml(tbl)}', this)">
+              <span>▦ ${escapeHtml(tbl)}</span>
+              <span style="font-size:11px; color:var(--muted)">DESCRIBE</span>
+            </div>
+            <div class="table-cols" style="display:none"></div>
+          `;
+          box.appendChild(div);
+        });
+      } catch {
+        box.innerHTML = '<div style="color:var(--muted)">Не удалось загрузить схему</div>';
+      }
     }
 
-    document.getElementById('sqlInput').addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        runSQL();
+    async function inspectTable(tbl, el) {
+      const colsBox = el.nextElementSibling;
+      if (colsBox.style.display === 'block') {
+        colsBox.style.display = 'none';
+        return;
       }
-    });
+      colsBox.style.display = 'block';
+      colsBox.textContent = 'Загрузка колонок...';
+      const data = await callAPI(`DESCRIBE \`${tbl}\`;`);
+      if (data.ok && Array.isArray(data.results[0])) {
+        colsBox.innerHTML = data.results[0]
+          .map(c => `<div><b>${escapeHtml(c.Field)}</b> <span style="opacity:0.75">${escapeHtml(c.Type)}</span></div>`)
+          .join('');
+      }
+    }
+
+    refreshSchema();
   </script>
 </body>
-</html> 
-
-  
+</html>
